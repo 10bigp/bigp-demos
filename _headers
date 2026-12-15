@@ -1,0 +1,10 @@
+# Polices et images lues depuis les mails et les sites des agences : accès autorisé partout, comme sur Vercel.
+/*
+  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff
+
+# Adresse technique Cloudflare : jamais dans les moteurs de recherche
+https://:projet.pages.dev/*
+  X-Robots-Tag: noindex, nofollow
+https://:version.:projet.pages.dev/*
+  X-Robots-Tag: noindex, nofollow

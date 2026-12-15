@@ -1,0 +1,9 @@
+# Cloudflare Pages, projet bigp-demos (demos.10bigp.fr). Aucune clé ici : dépôt PUBLIC.
+# Les clés se règlent dans Cloudflare › bigp-demos › Settings › Variables and Secrets (type Secret).
+name = "bigp-demos"
+pages_build_output_dir = "_site"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+PUBLIC_BASE_URL = "https://demos.10bigp.fr"

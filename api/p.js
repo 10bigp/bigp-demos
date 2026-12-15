@@ -28,11 +28,28 @@ function vraiNavigateur(req) { // = d.js
 
 async function noterRedis(id, maintenant) { // = d.js (même clé « demo:<id> » : un seul compteur par prospect)
   const k = "demo:" + id;
-  await L.redis(["HSETNX", k, "premier_clic", maintenant]);
+  const premiere = await L.redis(["HSETNX", k, "premier_clic", maintenant]); // 1 = toute première ouverture (2026-12-15 : sert à l'alerte)
   await L.redis(["HSET", k, "dernier_clic", maintenant]);
   await L.redis(["HINCRBY", k, "clics", 1]);
   await L.redis(["HSET", k, "variante", "B-privee"]);
   await L.redis(["EXPIRE", k, DOUZE_MOIS]);
+  return premiere === 1;
+}
+
+// 2026-12-15 (décision de Pharrell du 15/12) : alerte immédiate à la PREMIÈRE ouverture d'une démo privée,
+// pour appeler ou écrire à l'agence sous 24 h. Inactive tant que ALERTE_OUVERTURE_A et ALERTE_OUVERTURE_DE
+// (variables Vercel ; expéditeur = une adresse d'un domaine vérifié chez Resend) ne sont pas réglées.
+async function alerterOuverture(id, maintenant, m) {
+  const a = process.env.ALERTE_OUVERTURE_A, de = process.env.ALERTE_OUVERTURE_DE;
+  if (!a || !de || !process.env.RESEND_API_KEY) return;
+  const qui = (m && m.nom) ? String(m.nom).slice(0, 80) : "id " + id;
+  const heure = new Date(maintenant).toLocaleString("fr-BE", { timeZone: "Europe/Brussels" });
+  const r = await L.resend("POST", "/emails", {
+    from: de, to: [a], subject: "Démo ouverte : " + qui,
+    text: "La démo privée de " + qui + " vient d'être ouverte pour la première fois (" + heure + ").\n\n"
+      + "À faire : appel ou court message sous 24 h.\nId démo : " + id + " (ligne Notion « Agences Contactées », colonne « Id démo »)."
+  });
+  if (!r.ok) throw new Error("alerte resend " + r.status);
 }
 
 async function notion(method, path, body) { // = d.js
@@ -93,7 +110,10 @@ module.exports = async (req, res) => {
     if (!m.html || !m.expire_le || Date.parse(m.expire_le) <= Date.now()) return introuvable(res); // expirée = absente, même si Redis ne l'a pas encore effacée
     if (m.id && ID_OK.test(m.id) && vraiNavigateur(req)) {
       const maintenant = new Date().toISOString();
-      const r2 = await Promise.allSettled([noterRedis(m.id, maintenant), noterNotion(m.id, maintenant)]);
+      const r2 = await Promise.allSettled([
+        noterRedis(m.id, maintenant).then((premiere) => (premiere ? alerterOuverture(m.id, maintenant, m) : null)),
+        noterNotion(m.id, maintenant)
+      ]);
       r2.forEach((r) => { if (r.status === "rejected") console.error(r.reason); });
     }
     res.statusCode = 200;
